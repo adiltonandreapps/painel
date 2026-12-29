@@ -3,7 +3,7 @@
    se um app sair do ar, os outros continuam funcionando. */
 (function () {
 'use strict';
-var APPS = window.PAINEL.APPS, D = null, aba = 'clientes', filtro = '', soApp = '', texto = '', tela = $('#app');
+var FIXOS = window.PAINEL.APPS, APPS = FIXOS, D = null, aba = 'clientes', filtro = '', soApp = '', texto = '', tela = $('#app');
 
 function app(id) { return APPS.find(function (a) { return a.id === id; }); }
 function noAr() { return APPS.filter(function (a) { return D.apps[a.id].ok; }); }
@@ -99,8 +99,9 @@ function htmlApps() {
     return '<section class="cartao appc" style="--c:' + a.cor + '"><h2>' + esc(a.nome) + '</h2><p class="sub">' + (i.ok ? 'No ar · ' + plural(l.length, 'cadastro', 'cadastros') : esc(i.erro)) + '</p>' +
       '<a class="bt" target="_blank" rel="noopener" href="' + esc(a.link) + '">Abrir o app</a><button class="bt" data-a="copiarLink" data-id="' + a.id + '">Copiar link para o cliente</button>' +
       (a.google ? '<a class="bt" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/overview?project=' + esc(a.google) + '">Login no Google Cloud</a>' : '') +
-      (a.atalho ? '<a class="bt" target="_blank" rel="noopener" href="' + esc(a.atalho[1]) + '">' + esc(a.atalho[0]) + '</a>' : '') + '</section>';
-  }).join('') + '<button class="bt t" data-a="atualizar">' + ic('girar') + 'Atualizar tudo</button></div>';
+      (a.atalho ? '<a class="bt" target="_blank" rel="noopener" href="' + esc(a.atalho[1]) + '">' + esc(a.atalho[0]) + '</a>' : '') +
+      (a.meu ? '<button class="bt" data-a="editarApp" data-id="' + a.id + '">Editar app</button><button class="bt x" data-a="tirarApp" data-id="' + a.id + '">Tirar do painel</button>' : '') + '</section>';
+  }).join('') + '<button class="bt p t" data-a="novoApp">' + ic('mais') + 'Adicionar app</button><button class="bt t" data-a="atualizar">' + ic('girar') + 'Atualizar tudo</button></div>';
 }
 function htmlAjustes() {
   var l = noAr(), z = l.length ? D.apps[l[0].id].ajustes.whatsapp : '';
@@ -201,27 +202,91 @@ var TOQUES = {
   excluir: async function (k) { if (await confirmar('Excluir ' + cli(k).nome + '?', 'O pedido ou convite sai do painel e não volta.', 'Excluir', true)) acao('excluir', k, 'Excluindo…', 'Cliente excluído.'); },
   copiarLink: function (id) { copiar(app(id).link, 'Link copiado.'); },
   atualizar: async function () { tampa('Atualizando…'); try { await carregar(); desenhar(); avisar('Tudo atualizado.'); } catch (e) { falhou(e); } tampa(); },
+  novoApp: telaNovoApp, formApp: function () { telaApp(''); }, editarApp: telaApp, copiarPedido: function () { copiar(PEDIDO, 'Pedido copiado. Cole numa conversa com o Claude.'); },
+  tirarApp: async function (id) {
+    var a = app(id);
+    if (!await confirmar('Tirar o ' + a.nome + ' do painel?', 'O app e os clientes dele continuam funcionando. Você pode adicionar de novo depois.', 'Tirar do painel', true)) return;
+    tampa('Tirando…');
+    try { await chamar(guarda(), 'tirarApp', { id: id }); await carregar(); soApp = ''; desenhar(); avisar(a.nome + ' saiu do painel.'); } catch (e) { falhou(e); }
+    tampa();
+  },
   sair: function () { porta(''); }, instalar: Instalar.abrir
 };
 document.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b && TOQUES[b.dataset.a]) TOQUES[b.dataset.a](b.dataset.id); });
 
+/* ---------- apps adicionados por você ---------- */
+/* A lista fica no servidor do app marcado com "guarda", em apps.js. Assim ela vale em qualquer aparelho. */
+function guarda() { return FIXOS.find(function (a) { return a.guarda; }); }
+var CORES = [['#1d4ed8', 'Azul'], ['#0e7490', 'Turquesa'], ['#15803d', 'Verde'], ['#a16207', 'Mostarda'], ['#c2410c', 'Laranja'], ['#be123c', 'Vermelho'], ['#a21caf', 'Rosa'], ['#475569', 'Cinza']];
+var SERVIDOR = /^https:\/\/script\.google\.com\/macros\/s\/AKfy[\w-]{10,200}\/exec$/;
+var PEDIDO = 'Quero que este app entre no meu painel único de clientes. Use o modelo que está em C:\\Projetos\\Painel\\modelo (Servidor.gs e appsscript.json) e siga docs\\PADRAO-PARA-OS-APPS.md, da pasta Gaveta. ' +
+  'O servidor precisa responder às ações painel, convidar, salvarCliente, liberar, renovar, suspender, reativar, excluir e salvarAjustes, com o login do painel, só para a minha conta de desenvolvedor. ' +
+  'Quando a assinatura vencer, o cliente vê tudo, mas não grava. Teste tudo e, no fim, me diga duas coisas para eu colar no painel: o endereço do servidor (termina em /exec) e o link do app.';
+function valido(a) { return a && /^[a-z0-9]{2,30}$/.test(a.id) && /^#[0-9a-f]{6}$/i.test(a.cor) && SERVIDOR.test(a.servidor) && /^https:\/\/[\w.\/-]+$/.test(a.link) && !FIXOS.some(function (f) { return f.id === a.id; }); }
+async function meusApps() {
+  var l;
+  try { l = await chamar(guarda(), 'listarApps'); try { localStorage.setItem('painel_apps', JSON.stringify(l)); } catch (e) { /* sem espaço: só não guarda a cópia */ } }
+  catch (e) { try { l = JSON.parse(localStorage.getItem('painel_apps') || '[]'); } catch (x) { l = []; } }
+  return (Array.isArray(l) ? l : []).filter(valido).map(function (a) { a.meu = true; return a; });
+}
+function telaNovoApp() {
+  abrir(cab('Adicionar app') + '<ol class="passos"><li><b>Prepare o app.</b> Ao criar o app com o Claude, cole este pedido na conversa. Ele já explica como ligar o app ao painel.<button class="bt t" data-a="copiarPedido">Copiar o pedido pronto</button></li>' +
+    '<li><b>Publique o app.</b> Dois cliques em <b>PUBLICAR</b>, na pasta dele.</li>' +
+    '<li><b>Copie o endereço do servidor.</b> No Apps Script do app: <b>Implantar</b> › <b>Gerenciar implantações</b> › em <b>App da Web</b>, toque em <b>Copiar</b>. Ele termina em <b>/exec</b>.</li>' +
+    '<li><b>Preencha e salve.</b> O painel testa a ligação antes de salvar.</li></ol><button class="bt p t" data-a="formApp">Já tenho o endereço</button>');
+}
+function telaApp(id) {
+  var a = id ? app(id) : { nome: '', cor: CORES[0][0], servidor: '', link: '', dados: '', renovar: '', limite: '' };
+  var f = abrir(cab(id ? 'Editar ' + a.nome : 'Dados do app') + '<form>' + campo('Nome do app', 'name="nome" maxlength="30" required value="' + esc(a.nome) + '"') +
+    campo('Endereço do servidor', 'name="servidor" type="url" inputmode="url" autocapitalize="off" spellcheck="false" required placeholder="https://script.google.com/…/exec" value="' + esc(a.servidor) + '"', 'Use só servidores dos seus apps.') +
+    campo('Link do app para o cliente', 'name="link" type="url" inputmode="url" autocapitalize="off" spellcheck="false" required placeholder="https://adiltonandreapps.github.io/…" value="' + esc(a.link) + '"') +
+    '<fieldset class="cores"><legend>Cor</legend>' + CORES.map(function (c) { return '<label title="' + c[1] + '" style="--c:' + c[0] + '"><input type="radio" name="cor" value="' + c[0] + '" aria-label="' + c[1] + '"' + (c[0] === a.cor ? ' checked' : '') + '><i></i></label>'; }).join('') + '</fieldset>' +
+    '<label class="campo"><span>Limite por cliente</span><select name="limite">' + [['', 'Sem limite'], ['usuários', 'Por usuários'], ['empresas', 'Por empresas']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === a.limite ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+    campo('Quando paga, o cliente volta a…', 'name="renovar" maxlength="80" placeholder="fazer novos cadastros" value="' + esc(a.renovar) + '"', 'Entra na mensagem de cobrança.') +
+    '<p class="erro" role="alert"></p><button class="bt p t" type="submit">Testar e salvar</button></form>');
+  aoEnviar($('form', f), 'Testando a ligação…', async function (c) {
+    var n = { nome: c.nome.value.trim(), servidor: c.servidor.value.trim(), link: c.link.value.trim(), cor: c.cor.value, limite: c.limite.value, renovar: c.renovar.value.trim() || 'fazer novos cadastros', dados: a.dados || 'Seus dados continuam guardados.' };
+    n.id = id || n.nome.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 30);
+    if (n.id.length < 2) throw new Error('Escreva um nome com pelo menos 2 letras.');
+    if (!SERVIDOR.test(n.servidor)) throw new Error('Esse não é o endereço do servidor. Ele começa com https://script.google.com e termina em /exec.');
+    if (!/^https:\/\/[\w.\/-]+$/.test(n.link)) throw new Error('O link do app precisa começar com https:// e não pode ter ? nem #.');
+    if (!id && APPS.some(function (x) { return x.id === n.id; })) throw new Error('Já existe um app com esse nome.');
+    if (APPS.some(function (x) { return x.id !== n.id && x.servidor === n.servidor; })) throw new Error('Este servidor já está no painel.');
+    var p;
+    try { p = await chamar(n, 'painel'); }
+    catch (e) {
+      if (e.codigo === 'LOGIN') throw e;
+      throw new Error(/^Sem resposta/.test(e.message) ? 'O servidor não respondeu. No Apps Script, em Gerenciar implantações, o acesso precisa ser "Qualquer pessoa".' : 'O servidor respondeu, mas ainda não está pronto para o painel. Cole o pedido do passo 1 na conversa do Claude que criou o app.');
+    }
+    if (!p || !Array.isArray(p.clientes) || !Array.isArray(p.pagamentos) || !Array.isArray(p.planos) || !p.ajustes || !p.hoje) throw new Error('O servidor respondeu, mas ainda não está pronto para o painel. Cole o pedido do passo 1 na conversa do Claude que criou o app.');
+    try { await chamar(guarda(), 'guardarApp', Object.assign({ novo: !id }, n)); }
+    catch (e) { throw /desconhecida/.test(e.message) ? new Error('Falta publicar a versão nova do ' + guarda().nome + ', que guarda esta lista. Rode o PUBLICAR dele e tente de novo.') : e; }
+    /* O link vai para o e-mail que o cliente recebe quando é liberado. */
+    if (p.ajustes.whatsapp && p.ajustes.link !== n.link) await chamar(n, 'salvarAjustes', { whatsapp: p.ajustes.whatsapp, teste: p.ajustes.teste, link: n.link }).catch(function (e) { console.warn('Link não gravado', e); });
+    await carregar(); fecharTudo(); aba = 'apps'; desenhar(); avisar(id ? 'App salvo.' : n.nome + ' entrou no painel.');
+  });
+}
+
 /* ---------- entrada ---------- */
 async function carregar() {
-  var r = await Promise.allSettled(APPS.map(function (a) { return chamar(a, 'painel'); })), n = { apps: {}, clientes: [], pagamentos: [] };
+  /* Os apps fixos não esperam a lista dos adicionados. Se ela falhar, vale a última que este aparelho viu. */
+  var espera = Promise.allSettled(FIXOS.map(function (a) { return chamar(a, 'painel'); }));
+  var meus = await meusApps(), r = (await espera).concat(await Promise.allSettled(meus.map(function (a) { return chamar(a, 'painel'); })));
+  var lista = FIXOS.concat(meus), n = { apps: {}, clientes: [], pagamentos: [] };
   var ruins = r.filter(function (x) { return x.status === 'rejected'; });
-  if (ruins.length === APPS.length) throw ruins[0].reason;          // nenhum app aceitou: conta errada ou sem internet
+  if (ruins.length === lista.length) throw ruins[0].reason;          // nenhum app aceitou: conta errada ou sem internet
   r.forEach(function (x, i) {
-    var a = APPS[i];
+    var a = lista[i];
     if (x.status === 'rejected') { n.apps[a.id] = { ok: false, erro: x.reason.codigo === 'PAINEL' ? 'este app ainda não reconhece o painel único. Publique a versão nova dele.' : x.reason.message }; return; }
     n.apps[a.id] = { ok: true, hoje: x.value.hoje, ajustes: x.value.ajustes, planos: x.value.planos };
     x.value.clientes.forEach(function (c) { n.clientes.push(marcar(a, c)); });
     x.value.pagamentos.forEach(function (p) { p.app = a.id; n.pagamentos.push(p); });
   });
   n.pagamentos.sort(function (a, b) { return b.data.localeCompare(a.data); });
-  D = n;
+  APPS = lista; D = n;
 }
 function porta(motivo) {
-  Acesso.sair(); D = null; aba = 'clientes'; filtro = soApp = texto = '';
+  Acesso.sair(); D = null; APPS = FIXOS; aba = 'clientes'; filtro = soApp = texto = '';
   fecharTudo(); tampa();
   tela.innerHTML = '<div class="entrada"><div><div class="cartao"><h2>Painel do desenvolvedor</h2><p>Entre com a conta Google do desenvolvedor.</p><p class="erro" role="alert">' + esc(motivo) + '</p><button class="bt p t" type="button" id="entrar">Entrar com Google</button></div><div class="instalar">' + Instalar.botao() + '</div></div></div>';
   $('#entrar').onclick = async function () {

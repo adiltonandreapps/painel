@@ -126,3 +126,8 @@ ol.passos{margin:0;padding-left:20px;display:grid;gap:8px}ol.passos a,.link{colo
 .appc{display:grid;gap:10px;background:var(--papel);border-radius:14px;padding:16px;border-top:5px solid var(--c);box-shadow:var(--sombra)}.appc h2{margin:0}
 
 .instalar{margin-top:14px}.instalar:empty{display:none}.instalar .bt{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+
+.passos{margin:0 0 18px;padding-left:1.35em;display:grid;gap:16px;line-height:1.5}.passos .bt{margin-top:10px}
+.cores{border:0;padding:0;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:6px}.cores legend{font-weight:600;margin-bottom:6px;padding:0}
+.cores label{position:relative;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}.cores input{position:absolute;opacity:0}.cores i{width:32px;height:32px;border-radius:50%;background:var(--c)}
+.cores input:checked+i{box-shadow:0 0 0 3px var(--papel),0 0 0 6px var(--c)}.cores input:focus-visible+i{outline:3px solid var(--sol);outline-offset:7px}

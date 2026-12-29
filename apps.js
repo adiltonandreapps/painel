@@ -1,6 +1,6 @@
 /* Painel único - desenvolvido por Adilton Andre. (c) 2026 Todos os direitos reservados.
  *
- * LISTA DOS APPS. App novo = um bloco novo aqui (veja docs/GUIA-DO-PAINEL.md).
+ * APPS FIXOS. App novo entra pelo próprio painel: Apps > Adicionar app (veja docs/GUIA-DO-PAINEL.md).
  * Nada aqui é segredo: quem protege é o servidor de cada app, que só atende a conta do dono.
  *
  *   id        apelido curto, sem espaço, que nunca muda
@@ -10,6 +10,7 @@
  *   renovar   o que volta a funcionar quando ele paga
  *   limite    o que o app limita por cliente: 'usuários' ou 'empresas' (sem a linha, não há limite)
  *   atalho    [texto, endereço] de uma página de administração do próprio app
+ *   guarda    true em um só: o servidor dele guarda a lista dos apps adicionados pelo painel
  *   google    número do projeto no Google Cloud (só para o atalho)
  */
 window.PAINEL = {
@@ -34,7 +35,7 @@ window.PAINEL = {
       servidor: 'https://script.google.com/macros/s/AKfycbzKHhSB7b_DWSOwoFh9mdsq-7PFlJDPrAGE4bpPsK38vRlZLHWgBsVnc0o39wPbeqCKoQ/exec',
       link: 'https://adiltonandreapps.github.io/confete/',
       dados: 'Seus aniversariantes continuam no seu Google Drive.', renovar: 'fazer cartões e enviar os parabéns',
-      limite: 'empresas', google: '417106031489',
+      limite: 'empresas', guarda: true, google: '417106031489',
       atalho: ['Empresas e robô dos stories', 'https://adiltonandreapps.github.io/confete/#dev']
     }
   ]
