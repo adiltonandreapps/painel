@@ -8,7 +8,8 @@
  *   link      endereço do app para o cliente
  *   dados     frase usada quando o cliente vence ou é suspenso
  *   renovar   o que volta a funcionar quando ele paga
- *   limite    true se o app tem limite de usuários por cliente
+ *   limite    o que o app limita por cliente: 'usuários' ou 'empresas' (sem a linha, não há limite)
+ *   atalho    [texto, endereço] de uma página de administração do próprio app
  *   google    número do projeto no Google Cloud (só para o atalho)
  */
 window.PAINEL = {
@@ -17,9 +18,9 @@ window.PAINEL = {
     {
       id: 'gaveta', nome: 'Gaveta', cor: '#0f5445',
       servidor: 'https://script.google.com/macros/s/AKfycbw2kfph2sVNxJfTpp7TvPzZWFoEOZ1Oofb6-vd0h8w8m489oK2CKkDUyeAzzHSz-FHJJg/exec',
-      link: 'https://adiltonandreapps.github.io/gaveta-app/',
+      link: 'https://adiltonandreapps.github.io/gaveta/',
       dados: 'Seus documentos continuam no seu Google Drive.', renovar: 'guardar novos documentos',
-      limite: true
+      limite: 'usuários'
     },
     {
       id: 'prumo', nome: 'Prumo', cor: '#5f7a00',
@@ -27,6 +28,14 @@ window.PAINEL = {
       link: 'https://adiltonandreapps.github.io/prumo/',
       dados: 'Suas finanças continuam na sua planilha do Google.', renovar: 'fazer novos lançamentos',
       google: '403416463249'
+    },
+    {
+      id: 'confete', nome: 'Confete', cor: '#6D28D9',
+      servidor: 'https://script.google.com/macros/s/AKfycbzKHhSB7b_DWSOwoFh9mdsq-7PFlJDPrAGE4bpPsK38vRlZLHWgBsVnc0o39wPbeqCKoQ/exec',
+      link: 'https://adiltonandreapps.github.io/confete/',
+      dados: 'Seus aniversariantes continuam no seu Google Drive.', renovar: 'fazer cartões e enviar os parabéns',
+      limite: 'empresas', google: '417106031489',
+      atalho: ['Empresas e robô dos stories', 'https://adiltonandreapps.github.io/confete/#dev']
     }
   ]
 };

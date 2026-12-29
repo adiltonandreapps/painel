@@ -98,14 +98,15 @@ function htmlApps() {
     var i = D.apps[a.id], l = D.clientes.filter(function (c) { return c.app === a.id; });
     return '<section class="cartao appc" style="--c:' + a.cor + '"><h2>' + esc(a.nome) + '</h2><p class="sub">' + (i.ok ? 'No ar · ' + plural(l.length, 'cadastro', 'cadastros') : esc(i.erro)) + '</p>' +
       '<a class="bt" target="_blank" rel="noopener" href="' + esc(a.link) + '">Abrir o app</a><button class="bt" data-a="copiarLink" data-id="' + a.id + '">Copiar link para o cliente</button>' +
-      (a.google ? '<a class="bt" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/overview?project=' + esc(a.google) + '">Login no Google Cloud</a>' : '') + '</section>';
+      (a.google ? '<a class="bt" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/overview?project=' + esc(a.google) + '">Login no Google Cloud</a>' : '') +
+      (a.atalho ? '<a class="bt" target="_blank" rel="noopener" href="' + esc(a.atalho[1]) + '">' + esc(a.atalho[0]) + '</a>' : '') + '</section>';
   }).join('') + '<button class="bt t" data-a="atualizar">' + ic('girar') + 'Atualizar tudo</button></div>';
 }
 function htmlAjustes() {
   var l = noAr(), z = l.length ? D.apps[l[0].id].ajustes.whatsapp : '';
   return '<form>' + campo('Seu WhatsApp de suporte', 'name="whatsapp" type="tel" inputmode="tel" value="' + esc(z) + '"', 'Vale para todos os apps. Aparece no botão Falar com o desenvolvedor.') +
     '<h2 class="sub" style="margin:16px 0 6px">Teste grátis de 15 dias</h2>' + l.map(function (a) { return '<label class="marcar"><input type="checkbox" name="t_' + a.id + '"' + (D.apps[a.id].ajustes.teste ? ' checked' : '') + '> Oferecer no ' + esc(a.nome) + '</label>'; }).join('') +
-    '<p class="erro" role="alert"></p><button class="bt p t" type="submit">Salvar ajustes</button></form><p style="margin-top:14px"><button class="bt t" data-a="sair">' + ic('sair') + 'Sair do painel</button></p><p class="sub" style="margin-top:18px;text-align:center">Desenvolvido por Adilton Andre</p>';
+    '<p class="erro" role="alert"></p><button class="bt p t" type="submit">Salvar ajustes</button></form><div class="pilha" style="margin-top:14px">' + Instalar.botao() + '<button class="bt t" data-a="sair">' + ic('sair') + 'Sair do painel</button></div><p class="sub" style="margin-top:18px;text-align:center">Desenvolvido por Adilton Andre</p>';
 }
 async function salvarAjustes(c) {
   var l = noAr(), r = await Promise.allSettled(l.map(function (a) { return chamar(a, 'salvarAjustes', { whatsapp: c.whatsapp.value, teste: c['t_' + a.id].checked, link: a.link }); })), erros = [];
@@ -123,11 +124,11 @@ function ligarPrazo(f) { var s = $('[name=prazo]', f); if (s) s.onchange = funct
 function lerPrazo(c) { var v = c.prazo.value; return Number(v) ? { plano: 'meses', meses: Number(v) } : { plano: v, ate: c.ate.value }; }
 function mesesPedidos(c) { var m = String(c.obs).match(/^Interesse: (\d+)/); return m ? Number(m[1]) : 1; }
 function troca(a, n) { marcar(a, n); var i = D.clientes.findIndex(function (c) { return c.k === n.k; }); if (i < 0) D.clientes.push(n); else D.clientes[i] = n; return n; }
-function campoLimite(v) { return campo('Limite de usuários', 'name="limite" type="number" inputmode="numeric" min="0" max="999" value="' + (v || 0) + '"', '0 é sem limite.'); }
+function campoLimite(a, v) { return campo('Limite de ' + a.limite, 'name="limite" type="number" inputmode="numeric" min="0" max="999" value="' + (v || 0) + '"', '0 é sem limite.'); }
 function reais(v) { return v === null ? '' : v.toFixed(2).replace('.', ','); }
 function ficha(a, c, min) {
   return campo('Nome', 'name="nome" maxlength="60" required value="' + esc(c.nome) + '"') + campo('WhatsApp com DDD', 'name="whatsapp" type="tel" inputmode="tel" value="' + esc(c.whatsapp) + '"') +
-    (c.novo ? escolhaPrazo(12, min) : '') + campo('Preço combinado (R$)', 'name="valor" inputmode="decimal" value="' + reais(c.valor) + '"') + (a.limite ? campoLimite(c.limiteUsuarios) : '') +
+    (c.novo ? escolhaPrazo(12, min) : '') + campo('Preço combinado (R$)', 'name="valor" inputmode="decimal" value="' + reais(c.valor) + '"') + (a.limite ? campoLimite(a, c.limiteUsuarios) : '') +
     (c.status !== 'convite' && c.status !== 'pendente' ? campo('Válida até', 'name="validade" type="date" value="' + esc(c.validade) + '"', 'Em branco é sem vencimento.') : '') +
     '<label class="campo"><span>Anotações</span><textarea name="obs" maxlength="1000">' + esc(c.obs) + '</textarea></label><p class="erro" role="alert"></p>';
 }
@@ -165,7 +166,7 @@ function telaCliente(k) {
   if (c.status === 'bloqueado') b += '<button class="bt t" data-a="reativar" data-id="' + k + '">Reativar</button>';
   if (c.status === 'pendente' || c.status === 'convite') b += '<button class="bt x t" data-a="excluir" data-id="' + k + '">' + ic('lixo') + 'Excluir</button>';
   var j = abrir(cab(c.nome) + '<dl style="margin-bottom:16px">' + linha('App', etiqueta(a)) + linha('Situação', '<b>' + esc(frase(c)) + '</b>') + (f === 'convite' ? linha('Código', '<b style="letter-spacing:.08em">' + esc(c.codigo) + '</b>') : '') + linha('Plano', esc(plano(c, c.plano))) + linha('Preço', c.valor !== null ? dinheiro(c.valor) : '') +
-    (a.limite ? linha('Usuários', c.limiteUsuarios ? 'até ' + c.limiteUsuarios : 'sem limite') : '') + linha('WhatsApp', esc(c.whatsapp)) + linha('E-mail', esc(c.email)) + linha('Último contato', quando(c.ultimoContato)) + linha('Cadastro', quando(c.criadoEm)) + linha('Anotações', esc(c.obs)) + '</dl><div class="pilha">' + b + '</div>');
+    (a.limite ? linha('Limite de ' + a.limite, c.limiteUsuarios ? 'até ' + c.limiteUsuarios : 'sem limite') : '') + linha('WhatsApp', esc(c.whatsapp)) + linha('E-mail', esc(c.email)) + linha('Último contato', quando(c.ultimoContato)) + linha('Cadastro', quando(c.criadoEm)) + linha('Anotações', esc(c.obs)) + '</dl><div class="pilha">' + b + '</div>');
   var x = $('[data-copiar]', j);
   if (x) x.onclick = function () { copiar(c.codigo, 'Código copiado.'); };
 }
@@ -200,7 +201,7 @@ var TOQUES = {
   excluir: async function (k) { if (await confirmar('Excluir ' + cli(k).nome + '?', 'O pedido ou convite sai do painel e não volta.', 'Excluir', true)) acao('excluir', k, 'Excluindo…', 'Cliente excluído.'); },
   copiarLink: function (id) { copiar(app(id).link, 'Link copiado.'); },
   atualizar: async function () { tampa('Atualizando…'); try { await carregar(); desenhar(); avisar('Tudo atualizado.'); } catch (e) { falhou(e); } tampa(); },
-  sair: function () { porta(''); }
+  sair: function () { porta(''); }, instalar: Instalar.abrir
 };
 document.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b && TOQUES[b.dataset.a]) TOQUES[b.dataset.a](b.dataset.id); });
 
@@ -222,7 +223,7 @@ async function carregar() {
 function porta(motivo) {
   Acesso.sair(); D = null; aba = 'clientes'; filtro = soApp = texto = '';
   fecharTudo(); tampa();
-  tela.innerHTML = '<div class="entrada"><div><div class="cartao"><h2>Painel do desenvolvedor</h2><p>Entre com a conta Google do desenvolvedor.</p><p class="erro" role="alert">' + esc(motivo) + '</p><button class="bt p t" type="button" id="entrar">Entrar com Google</button></div></div></div>';
+  tela.innerHTML = '<div class="entrada"><div><div class="cartao"><h2>Painel do desenvolvedor</h2><p>Entre com a conta Google do desenvolvedor.</p><p class="erro" role="alert">' + esc(motivo) + '</p><button class="bt p t" type="button" id="entrar">Entrar com Google</button></div><div class="instalar">' + Instalar.botao() + '</div></div></div>';
   $('#entrar').onclick = async function () {
     $('.erro').textContent = '';
     try { await Acesso.entrar(); } catch (e) { $('.erro').textContent = e.message; return; }
