@@ -48,13 +48,18 @@ function mensagem(c) {
 /* ---------- telas ---------- */
 function etiqueta(a) { return '<b class="selo" style="--c:' + a.cor + '">' + esc(a.nome) + '</b>'; }
 function doApp(l) { return l.filter(function (x) { return !soApp || x.app === soApp; }); }
+var ABAS = { clientes: 'Clientes', receita: 'Pagamentos', apps: 'Apps', ajustes: 'Ajustes' };
+function icone(a) { return '<span class="bola" style="--c:' + a.cor + '">' + esc(a.nome.charAt(0).toUpperCase()) + '<img src="' + esc(a.link) + 'icones/icone-192.png" alt="" onerror="this.remove()"></span>'; }
 function desenhar() {
   var pedidos = D.clientes.filter(function (c) { return fase(c) === 'pedido'; }).length, ativos = D.clientes.filter(function (c) { return ['ativo', 'vencendo'].indexOf(fase(c)) >= 0; }).length;
-  tela.innerHTML = '<header class="topo"><div class="larg"><div class="etiqueta"><h1>Painel</h1><span>' + plural(ativos, 'cliente ativo', 'clientes ativos') + '</span></div>' +
-    (aba === 'clientes' ? '<label class="busca">' + ic('busca') + '<input id="busca" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" value="' + esc(texto) + '"></label>' : '') + '</div></header><main class="larg" id="corpo"></main><nav class="nav">' +
-    [['clientes', 'familia', 'Clientes'], ['receita', 'dinheiro', 'Pagamentos'], ['+'], ['apps', 'celular', 'Apps'], ['ajustes', 'ajustes', 'Ajustes']].map(function (a) {
+  var sub = { clientes: plural(ativos, 'cliente ativo', 'clientes ativos') + (pedidos ? ' · ' + plural(pedidos, 'pedido', 'pedidos') : ''), receita: 'O que você recebeu', apps: plural(APPS.length, 'app', 'apps') + ' · ' + noAr().length + ' no ar', ajustes: 'Valem para todos os apps' }[aba];
+  tela.innerHTML = '<header class="topo"><div class="larg"><div class="titulo"><h1>' + ABAS[aba] + '</h1><p class="sub">' + sub + '</p></div>' +
+    (aba === 'clientes' ? '<label class="busca">' + ic('busca') + '<input id="busca" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" value="' + esc(texto) + '"></label>' : '') +
+    (aba === 'apps' ? '<div class="acoes"><button class="bt" data-a="atualizar">' + ic('girar') + 'Atualizar</button><button class="bt p" data-a="novoApp">' + ic('mais') + 'Adicionar app</button></div>' : '') +
+    '</div></header><main class="larg" id="corpo"></main><nav class="nav" aria-label="Menu"><b class="marca">' + ic('painel') + 'Painel</b>' +
+    [['clientes', 'familia'], ['receita', 'dinheiro'], ['+'], ['apps', 'celular'], ['ajustes', 'ajustes']].map(function (a) {
       return a[0] === '+' ? '<button class="mais" data-a="convite"><span>' + ic('mais') + '</span>Novo cliente</button>' :
-        '<button data-a="aba" data-id="' + a[0] + '"' + (aba === a[0] ? ' aria-current="page"' : '') + '>' + ic(a[1]) + a[2] + (a[0] === 'clientes' && pedidos ? '<em>' + pedidos + '</em>' : '') + '</button>';
+        '<button data-a="aba" data-id="' + a[0] + '"' + (aba === a[0] ? ' aria-current="page"' : '') + '>' + ic(a[1]) + ABAS[a[0]] + (a[0] === 'clientes' && pedidos ? '<em>' + pedidos + '</em>' : '') + '</button>';
     }).join('') + '</nav>';
   var b = $('#busca');
   if (b) b.oninput = function () { texto = b.value; corpo(); };
@@ -69,45 +74,47 @@ function htmlFora() {
     return '<p class="erro" role="alert" style="margin-bottom:12px"><b>' + esc(a.nome) + ':</b> ' + esc(D.apps[a.id].erro) + ' Os outros apps continuam normais.</p>';
   }).join('');
 }
-function filaApps() {
-  return '<div class="fila"><button class="chip" data-a="soApp" data-id="" aria-pressed="' + !soApp + '">Todos os apps</button>' + APPS.map(function (a) {
-    return '<button class="chip" data-a="soApp" data-id="' + a.id + '" aria-pressed="' + (soApp === a.id) + '" style="--c:' + a.cor + '"><i></i>' + esc(a.nome) + '</button>';
-  }).join('') + '</div>';
+/* Os apps quebram em linhas: nenhum fica cortado, seja qual for a tela ou a quantidade. */
+function filaApps(lista) {
+  function bt(id, nome, cor, n) { return '<button class="appb" data-a="soApp" data-id="' + id + '" aria-pressed="' + (soApp === id) + '"' + (cor ? ' style="--c:' + cor + '"' : '') + '><i></i><span>' + esc(nome) + '</span><small>' + n + '</small></button>'; }
+  return '<div class="grade-apps" role="group" aria-label="Filtrar por app">' + bt('', 'Todos', '', lista.length) + APPS.map(function (a) { return bt(a.id, a.nome, a.cor, lista.filter(function (x) { return x.app === a.id; }).length); }).join('') + '</div>';
 }
 function htmlClientes() {
   if (!D.clientes.length) return '<div class="vazio"><h2>Nenhum cliente ainda</h2><p>Crie um cliente para gerar o código de ativação. Quem entrar em um dos seus apps também aparece aqui.</p><button class="bt p" data-a="convite">' + ic('mais') + 'Novo cliente</button></div>';
   var t = texto.toLowerCase(), base = doApp(D.clientes), l = base.filter(function (c) { return (!filtro || fase(c) === filtro) && (c.nome + ' ' + c.whatsapp + ' ' + c.email).toLowerCase().indexOf(t) >= 0; })
     .sort(function (a, b) { return ORDEM.indexOf(fase(a)) - ORDEM.indexOf(fase(b)) || (a.validade || '9').localeCompare(b.validade || '9') || a.nome.localeCompare(b.nome, 'pt-BR'); });
-  return filaApps() + '<div style="height:8px"></div><div class="fila"><button class="chip" data-a="filtro" data-id="" aria-pressed="' + !filtro + '">Todos ' + base.length + '</button>' + ORDEM.map(function (f) {
-    var n = base.filter(function (c) { return fase(c) === f; }).length;
-    return n ? '<button class="chip" data-a="filtro" data-id="' + f + '" aria-pressed="' + (filtro === f) + '" style="--c:' + FASES[f][1] + '"><i></i>' + FASES[f][0] + ' ' + n + '</button>' : '';
-  }).join('') + '</div><div style="height:14px"></div>' + (l.length ? '<section class="bloco">' + l.map(function (c) {
+  var fases = ORDEM.map(function (f) { return [f, base.filter(function (c) { return fase(c) === f; }).length]; }).filter(function (x) { return x[1]; });
+  return filaApps(D.clientes) + (fases.length > 1 ? '<div class="quebra" role="group" aria-label="Filtrar por situação"><button class="chip" data-a="filtro" data-id="" aria-pressed="' + !filtro + '">Todos</button>' + fases.map(function (x) {
+    return '<button class="chip" data-a="filtro" data-id="' + x[0] + '" aria-pressed="' + (filtro === x[0]) + '" style="--c:' + FASES[x[0]][1] + '"><i></i>' + FASES[x[0]][0] + ' ' + x[1] + '</button>';
+  }).join('') + '</div>' : '') + (l.length ? '<section class="bloco">' + l.map(function (c) {
     return item('cliente', c.k, '<span class="bola" style="--c:' + FASES[fase(c)][1] + '">' + esc(c.nome.charAt(0).toUpperCase()) + '</span>', c.nome, frase(c), etiqueta(app(c.app)));
   }).join('') + '</section>' : '<div class="vazio"><h2>Nada encontrado</h2></div>');
 }
 function htmlReceita() {
   var mes = hoje().slice(0, 7), ano = mes.slice(0, 4), l = doApp(D.pagamentos);
   function soma(lista, ini) { return lista.reduce(function (s, p) { return p.data.indexOf(ini) === 0 ? s + p.valor : s; }, 0); }
-  return filaApps() + '<div style="height:14px"></div><dl style="margin-bottom:18px"><div><dt>Recebido neste mês</dt><dd><b>' + dinheiro(soma(l, mes)) + '</b></dd></div><div><dt>Recebido em ' + ano + '</dt><dd><b>' + dinheiro(soma(l, ano)) + '</b></dd></div>' +
+  return filaApps(D.pagamentos) + '<dl style="margin-bottom:18px"><div><dt>Recebido neste mês</dt><dd><b>' + dinheiro(soma(l, mes)) + '</b></dd></div><div><dt>Recebido em ' + ano + '</dt><dd><b>' + dinheiro(soma(l, ano)) + '</b></dd></div>' +
     (soApp ? '' : noAr().map(function (a) { return '<div><dt>' + esc(a.nome) + ' em ' + ano + '</dt><dd>' + dinheiro(soma(D.pagamentos.filter(function (p) { return p.app === a.id; }), ano)) + '</dd></div>'; }).join('')) + '</dl>' +
     (l.length ? '<section class="bloco">' + l.slice(0, 200).map(function (p) { return '<div class="item"><span class="txt">' + esc(p.cliente) + '<small>' + esc(app(p.app).nome) + ' · ' + dataBr(p.data) + ' · ' + esc(p.plano) + (p.validade ? ' · até ' + dataBr(p.validade) : '') + '</small></span><b>' + dinheiro(p.valor) + '</b></div>'; }).join('') + '</section>' :
       '<div class="vazio"><h2>Nenhum pagamento</h2><p>Abra um cliente e toque em Registrar pagamento. A validade é renovada na hora.</p></div>');
 }
 function htmlApps() {
-  return '<div class="pilha">' + APPS.map(function (a) {
-    var i = D.apps[a.id], l = D.clientes.filter(function (c) { return c.app === a.id; });
-    return '<section class="cartao appc" style="--c:' + a.cor + '"><h2>' + esc(a.nome) + '</h2><p class="sub">' + (i.ok ? 'No ar · ' + plural(l.length, 'cadastro', 'cadastros') : esc(i.erro)) + '</p>' +
-      '<a class="bt" target="_blank" rel="noopener" href="' + esc(a.link) + '">Abrir o app</a><button class="bt" data-a="copiarLink" data-id="' + a.id + '">Copiar link para o cliente</button>' +
-      (a.google ? '<a class="bt" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/overview?project=' + esc(a.google) + '">Login no Google Cloud</a>' : '') +
-      (a.atalho ? '<a class="bt" target="_blank" rel="noopener" href="' + esc(a.atalho[1]) + '">' + esc(a.atalho[0]) + '</a>' : '') +
-      (a.meu ? '<button class="bt" data-a="editarApp" data-id="' + a.id + '">Editar app</button><button class="bt x" data-a="tirarApp" data-id="' + a.id + '">Tirar do painel</button>' : '') + '</section>';
-  }).join('') + '<button class="bt p t" data-a="novoApp">' + ic('mais') + 'Adicionar app</button><button class="bt t" data-a="atualizar">' + ic('girar') + 'Atualizar tudo</button></div>';
+  return '<div class="grade">' + APPS.map(function (a) {
+    var i = D.apps[a.id], n = D.clientes.filter(function (c) { return c.app === a.id; }).length;
+    var mais = (a.atalho ? '<a target="_blank" rel="noopener" href="' + esc(a.atalho[1]) + '">' + esc(a.atalho[0]) + '</a>' : '') +
+      (a.google ? '<a target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/overview?project=' + esc(a.google) + '">Login no Google Cloud</a>' : '') +
+      (a.meu ? '<button data-a="editarApp" data-id="' + a.id + '">Editar app</button><button class="x" data-a="tirarApp" data-id="' + a.id + '">Tirar do painel</button>' : '');
+    return '<section class="appc"><header>' + icone(a) + '<div><h2>' + esc(a.nome) + '</h2><p class="sub"><i class="luz' + (i.ok ? '' : ' fora') + '"></i>' + (i.ok ? 'No ar · ' + plural(n, 'cadastro', 'cadastros') : 'Fora do ar') + '</p></div></header>' +
+      (i.ok ? '' : '<p class="erro">' + esc(i.erro.charAt(0).toUpperCase() + i.erro.slice(1)) + '</p>') +
+      '<div class="par"><a class="bt" target="_blank" rel="noopener" href="' + esc(a.link) + '">Abrir</a><button class="bt" data-a="copiarLink" data-id="' + a.id + '">Copiar link</button></div>' +
+      (mais ? '<details><summary>Mais opções</summary>' + mais + '</details>' : '') + '</section>';
+  }).join('') + '</div>';
 }
 function htmlAjustes() {
   var l = noAr(), z = l.length ? D.apps[l[0].id].ajustes.whatsapp : '';
-  return '<form>' + campo('Seu WhatsApp de suporte', 'name="whatsapp" type="tel" inputmode="tel" value="' + esc(z) + '"', 'Vale para todos os apps. Aparece no botão Falar com o desenvolvedor.') +
+  return '<div class="estreita"><form>' + campo('Seu WhatsApp de suporte', 'name="whatsapp" type="tel" inputmode="tel" value="' + esc(z) + '"', 'Vale para todos os apps. Aparece no botão Falar com o desenvolvedor.') +
     '<h2 class="sub" style="margin:16px 0 6px">Teste grátis de 15 dias</h2>' + l.map(function (a) { return '<label class="marcar"><input type="checkbox" name="t_' + a.id + '"' + (D.apps[a.id].ajustes.teste ? ' checked' : '') + '> Oferecer no ' + esc(a.nome) + '</label>'; }).join('') +
-    '<p class="erro" role="alert"></p><button class="bt p t" type="submit">Salvar ajustes</button></form><div class="pilha" style="margin-top:14px">' + Instalar.botao() + '<button class="bt t" data-a="sair">' + ic('sair') + 'Sair do painel</button></div><p class="sub" style="margin-top:18px;text-align:center">Desenvolvido por Adilton Andre</p>';
+    '<p class="erro" role="alert"></p><button class="bt p t" type="submit">Salvar ajustes</button></form><div class="pilha" style="margin-top:14px">' + Instalar.botao() + '<button class="bt t" data-a="sair">' + ic('sair') + 'Sair do painel</button></div><p class="sub" style="margin-top:18px;text-align:center">Desenvolvido por Adilton Andre<br>adiltonandre@gmail.com · WhatsApp (69) 99977-2514</p></div>';
 }
 async function salvarAjustes(c) {
   var l = noAr(), r = await Promise.allSettled(l.map(function (a) { return chamar(a, 'salvarAjustes', { whatsapp: c.whatsapp.value, teste: c['t_' + a.id].checked, link: a.link }); })), erros = [];
@@ -173,7 +180,7 @@ function telaCliente(k) {
 }
 function copiar(t, ok) { navigator.clipboard.writeText(t).then(function () { avisar(ok); }, function () { avisar('Não deu para copiar: ' + t, true); }); }
 function telaLiberar(k) {
-  var c = cli(k), a = app(c.app), f = abrir(cab('Liberar ' + c.nome) + '<p class="sub" style="margin-bottom:12px">' + etiqueta(a) + '</p><form>' + escolhaPrazo(mesesPedidos(c), info(c).hoje) + (a.limite ? campoLimite(0) : '') + '<p class="erro" role="alert"></p><button class="bt p t" type="submit">Liberar agora</button></form>');
+  var c = cli(k), a = app(c.app), f = abrir(cab('Liberar ' + c.nome) + '<p class="sub" style="margin-bottom:12px">' + etiqueta(a) + '</p><form>' + escolhaPrazo(mesesPedidos(c), info(c).hoje) + (a.limite ? campoLimite(a, 0) : '') + '<p class="erro" role="alert"></p><button class="bt p t" type="submit">Liberar agora</button></form>');
   ligarPrazo(f);
   aoEnviar($('form', f), 'Liberando…', async function (e) { troca(a, await chamar(a, 'liberar', Object.assign({ id: c.id, limiteUsuarios: e.limite ? e.limite.value : undefined }, lerPrazo(e)))); fecharTudo(); desenhar(); telaCliente(k); avisar('Liberado. O cliente recebe um e-mail e já pode entrar.'); });
 }
